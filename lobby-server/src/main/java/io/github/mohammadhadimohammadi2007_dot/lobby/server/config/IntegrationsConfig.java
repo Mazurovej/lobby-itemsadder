@@ -152,6 +152,8 @@ public record IntegrationsConfig(
             String scoreboardCommand,
             String vipLabel,
             String vipBadge,
+            int tabViewMaxEnabled,
+            Gui gui,
             Database database,
             Map<String, String> messages,
             java.util.List<TabViewItem> tabViewItems,
@@ -169,7 +171,21 @@ public record IntegrationsConfig(
                 Map.entry("sync-running", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#DDDDDD>Syncing ChatColors & TabView...</#DDDDDD>"),
                 Map.entry("sync-pushed", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#8ECF84>Synced <white><chatcolors></white> chat colors and <white><tabview></white> tab view entries to MariaDB.</#8ECF84>"),
                 Map.entry("sync-pulled", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#8ECF84>Loaded <white><chatcolors></white> chat colors and <white><tabview></white> tab view entries from MariaDB.</#8ECF84>"),
-                Map.entry("sync-fail", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>Sync failed: <white><error></white></#CF8484>")
+                Map.entry("sync-fail", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>Sync failed: <white><error></white></#CF8484>"),
+                Map.entry("tabview-limit", "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>You can only enable up to <white><limit></white> TAB icons at once.</#CF8484>")
+        );
+
+        public static final Gui DEFAULT_GUI = new Gui(
+                false,
+                "<white>\\uF808\\uE9C1</white>",
+                "<white>\\uF808\\uE9C2</white>",
+                "<white>\\uF808\\uE9C3</white>",
+                "<white>\\uF808\\uE9C4</white>",
+                "<white>\\uF808\\uE9BD</white>",
+                false,
+                "<white>\\uF808\\uE9BE</white>",
+                "<white>\\uF808\\uE9BF</white>",
+                false
         );
 
         public static final java.util.List<TabViewItem> DEFAULT_TAB_VIEW_ITEMS = java.util.List.of(
@@ -188,7 +204,7 @@ public record IntegrationsConfig(
         );
 
         public static final BadcoreSettings DISABLED = new BadcoreSettings(
-                false, 500L, "sb", "VIP", " &7%vip%",
+                false, 500L, "sb", "VIP", " &7%vip%", 3, DEFAULT_GUI,
                 new Database(true, "localhost", 3306, "badcore_practice", "root", "", 6, 5000L, false, "badcore_qoa_settings"),
                 DEFAULT_MESSAGES,
                 DEFAULT_TAB_VIEW_ITEMS,
@@ -197,6 +213,21 @@ public record IntegrationsConfig(
         public String message(String key) {
             return messages.getOrDefault(key, DEFAULT_MESSAGES.getOrDefault(key,
                     "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>Missing message: " + key + "</#CF8484>"));
+        }
+
+        /** Custom GUI titles and filler pane flags for badcoreSettings GUIs. */
+        public record Gui(
+                boolean guiFiller,
+                String settingsTitle,
+                String globalTitle,
+                String gensTitle,
+                String practiceTitle,
+                String chatColorTitle,
+                boolean chatColorFiller,
+                String tabViewTitle,
+                String tabViewLargeTitle,
+                boolean tabViewFiller
+        ) {
         }
 
         /** {@code badcore-settings.tabview.items.<id>:} entry. */
@@ -330,6 +361,19 @@ public record IntegrationsConfig(
             vipLabel = "VIP";
         }
         String vipBadge = reader.string("badcore-settings.messages.vip.badge", " &7%vip%");
+        int tabViewMaxEnabled = reader.integer("badcore-settings.tabview.max_enabled", 0, 64, 3);
+        BadcoreSettings.Gui gui = new BadcoreSettings.Gui(
+                reader.bool("badcore-settings.gui-filler", false),
+                reader.string("badcore-settings.settings-gui-title", BadcoreSettings.DEFAULT_GUI.settingsTitle()),
+                reader.string("badcore-settings.global-settings-gui-title", BadcoreSettings.DEFAULT_GUI.globalTitle()),
+                reader.string("badcore-settings.gens-settings-gui-title", BadcoreSettings.DEFAULT_GUI.gensTitle()),
+                reader.string("badcore-settings.practice-settings-gui-title", BadcoreSettings.DEFAULT_GUI.practiceTitle()),
+                reader.string("badcore-settings.chatcolor-gui-title", BadcoreSettings.DEFAULT_GUI.chatColorTitle()),
+                reader.bool("badcore-settings.chatcolor-gui-filler", false),
+                reader.string("badcore-settings.tabview-gui-title", BadcoreSettings.DEFAULT_GUI.tabViewTitle()),
+                reader.string("badcore-settings.tabview-large-gui-title", BadcoreSettings.DEFAULT_GUI.tabViewLargeTitle()),
+                reader.bool("badcore-settings.tabview-gui-filler", false)
+        );
         boolean dbEnabled = reader.bool("badcore-settings.database.enabled", true);
         String host = reader.string("badcore-settings.database.host", "localhost").trim();
         int port = reader.integer("badcore-settings.database.port", 1, MAX_PORT, 3306);
@@ -402,6 +446,8 @@ public record IntegrationsConfig(
                 scoreboardCommand,
                 vipLabel,
                 vipBadge,
+                tabViewMaxEnabled,
+                gui,
                 db,
                 Map.copyOf(messages),
                 java.util.List.copyOf(tabViewItems),

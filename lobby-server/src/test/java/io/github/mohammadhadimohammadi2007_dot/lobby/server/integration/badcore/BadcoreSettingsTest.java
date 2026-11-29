@@ -88,6 +88,9 @@ class BadcoreSettingsTest {
         var solidHex = new IntegrationsConfig.BadcoreSettings.ChatColorPreset(
                 "ice", "Ice", "GUSTER", "p", null, null, "#55CCFF");
         assertEquals("<#55CCFF>Ice</#55CCFF>", BadcoreSettingsGuis.formatChatColorDisplayName(solidHex));
+
+        assertEquals("<white>\uF808\uE9C1</white>",
+                BadcoreSettingsGuiStyle.unescapeUnicode("<white>\\uF808\\uE9C1</white>"));
     }
 
     @Test
@@ -100,6 +103,10 @@ class BadcoreSettingsTest {
         assertEquals("sb", def.scoreboardCommand());
         assertEquals("VIP", def.vipLabel());
         assertEquals(" &7%vip%", def.vipBadge());
+        assertEquals(3, def.tabViewMaxEnabled());
+        assertFalse(def.gui().guiFiller());
+        assertFalse(def.gui().chatColorFiller());
+        assertFalse(def.gui().tabViewFiller());
         assertEquals(4, def.tabViewItems().size());
         assertEquals("pv", def.tabViewItems().get(0).id());
         assertTrue(def.tabViewItems().get(0).defaultEnabled());
@@ -108,6 +115,7 @@ class BadcoreSettingsTest {
         assertEquals("badcore_practice", def.database().database());
         assertEquals("badcore_qoa_settings", def.database().qoaTable());
         assertTrue(def.message("reloaded").contains("reloaded"));
+        assertTrue(def.message("tabview-limit").contains("<limit>"));
 
         Path customDir = dir.resolve("custom");
         Files.createDirectories(customDir);
@@ -118,6 +126,7 @@ class BadcoreSettingsTest {
                 .replace("badcore-settings:\n  enabled: false", "badcore-settings:\n  enabled: true")
                 .replace("cooldown-ms: 500", "cooldown-ms: 1200")
                 .replace("scoreboard-command: \"sb\"", "scoreboard-command: \"scoreboard\"")
+                .replace("max_enabled: 3", "max_enabled: 2")
                 .replace("qoa-table: \"badcore_qoa_settings\"", "qoa-table: \"custom_qoa_tbl\"");
         Files.writeString(customDir.resolve(ConfigManager.INTEGRATIONS_FILE), edited);
         custom.reload();
@@ -126,6 +135,7 @@ class BadcoreSettingsTest {
         assertTrue(loaded.enabled());
         assertEquals(1200L, loaded.cooldownMs());
         assertEquals("scoreboard", loaded.scoreboardCommand());
+        assertEquals(2, loaded.tabViewMaxEnabled());
         assertEquals("custom_qoa_tbl", loaded.database().qoaTable());
     }
 
@@ -247,6 +257,7 @@ class BadcoreSettingsTest {
                         Permissions.BADCORE_LOBBY_FLY,
                         "axvaults.vault.1",
                         "badcore.tabview.og",
+                        "badcore.tabview.winter",
                         "badcore.chatcolor.fire")
         ));
 
@@ -258,6 +269,8 @@ class BadcoreSettingsTest {
                 "sb",
                 "VIP",
                 " &7%vip%",
+                1,
+                IntegrationsConfig.BadcoreSettings.DEFAULT_GUI,
                 new IntegrationsConfig.BadcoreSettings.Database(
                         false, "localhost", 3306, "badcore_practice", "root", "", 6, 5000L, false, "badcore_qoa_settings"),
                 IntegrationsConfig.BadcoreSettings.DEFAULT_MESSAGES,
@@ -286,10 +299,10 @@ class BadcoreSettingsTest {
 
             service.guis().handleSlotClick(regular, BadcoreSettingsGuis.HUB_SLOT_GLOBAL);
             assertEquals(BadcoreSettingsGuis.Kind.QOA, service.guis().openKind(regular));
-            // Regular player: slot 11 msg, slot 15 find, slot 13 is filler (no spyglass)
+            // Regular player: slot 11 msg, slot 15 find, slot 13 is empty (no spyglass, gui-filler=false)
             assertEquals(Material.WRITABLE_BOOK, regular.getOpenInventory().getItemStack(BadcoreSettingsGuis.QOA_SLOT_MSG_REGULAR).material());
             assertEquals(Material.COMPASS, regular.getOpenInventory().getItemStack(BadcoreSettingsGuis.QOA_SLOT_FIND_REGULAR).material());
-            assertEquals(Material.GRAY_STAINED_GLASS_PANE, regular.getOpenInventory().getItemStack(13).material());
+            assertEquals(Material.AIR, regular.getOpenInventory().getItemStack(13).material());
 
             // Toggle Private Messages (default true -> false)
             service.guis().handleSlotClick(regular, BadcoreSettingsGuis.QOA_SLOT_MSG_REGULAR);
@@ -337,11 +350,14 @@ class BadcoreSettingsTest {
             assertEquals(Material.NAME_TAG, staff.getOpenInventory().getItemStack(BadcoreSettingsGuis.GENS_SLOT_TABVIEW).material());
             assertEquals(Material.OAK_SIGN, staff.getOpenInventory().getItemStack(BadcoreSettingsGuis.GENS_SLOT_SCOREBOARD).material());
 
-            // Gens -> TabView
+            // Gens -> TabView (max_enabled = 1)
             service.guis().handleSlotClick(staff, BadcoreSettingsGuis.GENS_SLOT_TABVIEW);
             assertEquals(BadcoreSettingsGuis.Kind.TABVIEW, service.guis().openKind(staff));
-            // Slot 10 = pv (default true), slot 11 = og (default false)
+            // Slot 10 = pv (default true), slot 11 = og (default false) -> blocked by max_enabled = 1
             assertTrue(service.repository().isTabViewEnabled(staff.getUuid(), "pv", true));
+            service.guis().handleSlotClick(staff, 11);
+            assertFalse(service.repository().isTabViewEnabled(staff.getUuid(), "og", false), "tabview max_enabled=1 must block enabling 2nd icon");
+            // Disable pv first, then enabling og succeeds
             service.guis().handleSlotClick(staff, 10);
             assertFalse(service.repository().isTabViewEnabled(staff.getUuid(), "pv", true));
             service.guis().handleSlotClick(staff, 11);
@@ -353,21 +369,22 @@ class BadcoreSettingsTest {
             service.guis().handleSlotClick(staff, 18);
             assertEquals(BadcoreSettingsGuis.Kind.GENS, service.guis().openKind(staff));
 
-            // Gens -> ChatColor
+            // Gens -> ChatColor (unified 54-slot GUI: Back=45, Reset=49, Close=53)
             service.guis().handleSlotClick(staff, BadcoreSettingsGuis.GENS_SLOT_CHATCOLOR);
             assertEquals(BadcoreSettingsGuis.Kind.CHATCOLOR, service.guis().openKind(staff));
+            assertEquals(54, staff.getOpenInventory().getSize());
             assertEquals("default", service.repository().getChatColorId(staff.getUuid()));
             // Slot 10 = fire (unlocked for VipStaff), slot 11 = ice (locked)
             service.guis().handleSlotClick(staff, 10);
             assertEquals("fire", service.repository().getChatColorId(staff.getUuid()));
             service.guis().handleSlotClick(staff, 11);
             assertEquals("fire", service.repository().getChatColorId(staff.getUuid()), "locked chatcolor must not be selected");
-            // Reset (slot 22) resets to default
-            service.guis().handleSlotClick(staff, 22);
+            // Reset (slot 49) resets to default
+            service.guis().handleSlotClick(staff, 49);
             assertEquals("default", service.repository().getChatColorId(staff.getUuid()));
 
-            // Close button closes inventory
-            service.guis().handleSlotClick(staff, 26);
+            // Close button (slot 53) closes inventory
+            service.guis().handleSlotClick(staff, 53);
             assertNull(service.guis().openKind(staff));
         } finally {
             service.shutdown();

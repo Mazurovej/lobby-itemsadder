@@ -111,6 +111,12 @@ public final class BadcoreSettingsGuis {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25
     };
+    static final int[] CHATCOLOR_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+    };
 
     private final BadcoreSettingsRepository repository;
     private final BadcoreSettingsBridge bridge;
@@ -142,29 +148,40 @@ public final class BadcoreSettingsGuis {
         node.addListener(PlayerDisconnectEvent.class, event -> open.remove(event.getPlayer().getUuid()));
     }
 
+    private static net.kyori.adventure.text.Component resolveTitle(@Nullable String customTitle, String fallbackPlain) {
+        if (customTitle != null && !customTitle.isBlank()) {
+            return BadcoreSettingsGuiStyle.customTitle(customTitle);
+        }
+        return BadcoreSettingsGuiStyle.title(fallbackPlain);
+    }
+
     public void openHub(Player player) {
-        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW, BadcoreSettingsGuiStyle.title("Settings"));
+        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW,
+                resolveTitle(settingsSupplier.get().gui().settingsTitle(), "Settings"));
         renderHub(inventory);
         open.put(player.getUuid(), new OpenGui(Kind.HUB, inventory, false, 0, 1, 18, Map.of()));
         player.openInventory(inventory);
     }
 
     public void openQoa(Player player) {
-        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW, BadcoreSettingsGuiStyle.title("Global Settings"));
+        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW,
+                resolveTitle(settingsSupplier.get().gui().globalTitle(), "Global Settings"));
         renderQoa(player, inventory);
         open.put(player.getUuid(), new OpenGui(Kind.QOA, inventory, true, 0, 1, 18, Map.of()));
         player.openInventory(inventory);
     }
 
     public void openDuels(Player player) {
-        Inventory inventory = new Inventory(InventoryType.CHEST_4_ROW, BadcoreSettingsGuiStyle.title("Practice Settings"));
+        Inventory inventory = new Inventory(InventoryType.CHEST_4_ROW,
+                resolveTitle(settingsSupplier.get().gui().practiceTitle(), "Practice Settings"));
         renderDuels(player, inventory);
         open.put(player.getUuid(), new OpenGui(Kind.DUELS, inventory, true, 0, 1, 27, Map.of()));
         player.openInventory(inventory);
     }
 
     public void openGens(Player player) {
-        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW, BadcoreSettingsGuiStyle.title("Gens Settings"));
+        Inventory inventory = new Inventory(InventoryType.CHEST_3_ROW,
+                resolveTitle(settingsSupplier.get().gui().gensTitle(), "Gens Settings"));
         renderGens(inventory);
         open.put(player.getUuid(), new OpenGui(Kind.GENS, inventory, true, 0, 1, 18, Map.of()));
         player.openInventory(inventory);
@@ -178,9 +195,11 @@ public final class BadcoreSettingsGuis {
         int pageSize = large ? SLOTS_LARGE.length : SLOTS_SMALL.length;
         int totalPages = Math.max(1, (int) Math.ceil((double) entries.size() / (double) pageSize));
         int page = Math.max(0, Math.min(requestedPage, totalPages - 1));
-        String title = totalPages > 1 ? "Tab View (" + (page + 1) + "/" + totalPages + ")" : "Tab View";
+        String fallbackTitle = totalPages > 1 ? "Tab View (" + (page + 1) + "/" + totalPages + ")" : "Tab View";
+        BadcoreSettings.Gui guiCfg = settingsSupplier.get().gui();
+        String customTitle = large ? guiCfg.tabViewLargeTitle() : guiCfg.tabViewTitle();
 
-        Inventory inventory = new Inventory(type, BadcoreSettingsGuiStyle.title(title));
+        Inventory inventory = new Inventory(type, resolveTitle(customTitle, fallbackTitle));
         Map<Integer, Object> slotMap = new HashMap<>();
         OpenGui gui = new OpenGui(Kind.TABVIEW, inventory, openedFromSettings, page, totalPages, navRowStart, slotMap);
         renderTabView(player, gui, entries);
@@ -190,15 +209,14 @@ public final class BadcoreSettingsGuis {
 
     public void openChatColor(Player player, boolean openedFromSettings, int requestedPage) {
         List<BadcoreSettings.ChatColorPreset> presets = effectiveChatColors();
-        boolean large = presets.size() > SLOTS_SMALL.length;
-        InventoryType type = large ? InventoryType.CHEST_4_ROW : InventoryType.CHEST_3_ROW;
-        int navRowStart = (large ? 36 : 27) - 9;
-        int pageSize = large ? SLOTS_LARGE.length : SLOTS_SMALL.length;
+        int navRowStart = 45;
+        int pageSize = CHATCOLOR_SLOTS.length;
         int totalPages = Math.max(1, (int) Math.ceil((double) presets.size() / (double) pageSize));
         int page = Math.max(0, Math.min(requestedPage, totalPages - 1));
-        String title = totalPages > 1 ? "Chat Colors (" + (page + 1) + "/" + totalPages + ")" : "Chat Colors";
+        String fallbackTitle = totalPages > 1 ? "Chat Colors (" + (page + 1) + "/" + totalPages + ")" : "Chat Colors";
+        String customTitle = settingsSupplier.get().gui().chatColorTitle();
 
-        Inventory inventory = new Inventory(type, BadcoreSettingsGuiStyle.title(title));
+        Inventory inventory = new Inventory(InventoryType.CHEST_6_ROW, resolveTitle(customTitle, fallbackTitle));
         Map<Integer, Object> slotMap = new HashMap<>();
         OpenGui gui = new OpenGui(Kind.CHATCOLOR, inventory, openedFromSettings, page, totalPages, navRowStart, slotMap);
         renderChatColor(player, gui, presets);
@@ -281,7 +299,9 @@ public final class BadcoreSettingsGuis {
         ));
 
         inventory.setItemStack(HUB_SLOT_CLOSE, BadcoreSettingsGuiStyle.closeButton());
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().guiFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     private void renderQoa(Player viewer, Inventory inventory) {
@@ -330,7 +350,9 @@ public final class BadcoreSettingsGuis {
 
         inventory.setItemStack(QOA_SLOT_BACK, BadcoreSettingsGuiStyle.backButton());
         inventory.setItemStack(QOA_SLOT_CLOSE, BadcoreSettingsGuiStyle.closeButton());
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().guiFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     private void renderDuels(Player viewer, Inventory inventory) {
@@ -409,7 +431,9 @@ public final class BadcoreSettingsGuis {
 
         inventory.setItemStack(DUELS_SLOT_BACK, BadcoreSettingsGuiStyle.backButton());
         inventory.setItemStack(DUELS_SLOT_CLOSE, BadcoreSettingsGuiStyle.closeButton());
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().guiFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     private void renderGens(Inventory inventory) {
@@ -458,7 +482,9 @@ public final class BadcoreSettingsGuis {
 
         inventory.setItemStack(GENS_SLOT_BACK, BadcoreSettingsGuiStyle.backButton());
         inventory.setItemStack(GENS_SLOT_CLOSE, BadcoreSettingsGuiStyle.closeButton());
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().guiFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     private void renderTabView(Player viewer, OpenGui gui, List<BadcoreSettings.TabViewItem> entries) {
@@ -517,15 +543,30 @@ public final class BadcoreSettingsGuis {
             inventory.setItemStack(navRowStart, BadcoreSettingsGuiStyle.backButton());
         }
 
-        inventory.setItemStack(navRowStart + 4, BadcoreSettingsGuiStyle.item(
-                Material.RED_DYE,
-                BadcoreSettingsGuiStyle.dangerName("Hide All"),
-                BadcoreSettingsGuiStyle.subtitle("tab view"),
-                "",
-                BadcoreSettingsGuiStyle.bullet("Hide all tags next to your name in TAB"),
-                "",
-                BadcoreSettingsGuiStyle.action("Click to hide all")
-        ));
+        int maxEnabled = settingsSupplier.get().tabViewMaxEnabled();
+        if (maxEnabled > 0) {
+            int activeCount = countEnabledTabView(viewer, entries);
+            inventory.setItemStack(navRowStart + 4, BadcoreSettingsGuiStyle.item(
+                    Material.RED_DYE,
+                    BadcoreSettingsGuiStyle.dangerName("Hide All"),
+                    BadcoreSettingsGuiStyle.subtitle("tab view"),
+                    "",
+                    BadcoreSettingsGuiStyle.bullet("Hide all tags next to your name in TAB"),
+                    BadcoreSettingsGuiStyle.info("Active", activeCount + "/" + maxEnabled),
+                    "",
+                    BadcoreSettingsGuiStyle.action("Click to hide all")
+            ));
+        } else {
+            inventory.setItemStack(navRowStart + 4, BadcoreSettingsGuiStyle.item(
+                    Material.RED_DYE,
+                    BadcoreSettingsGuiStyle.dangerName("Hide All"),
+                    BadcoreSettingsGuiStyle.subtitle("tab view"),
+                    "",
+                    BadcoreSettingsGuiStyle.bullet("Hide all tags next to your name in TAB"),
+                    "",
+                    BadcoreSettingsGuiStyle.action("Click to hide all")
+            ));
+        }
 
         if (gui.page() < gui.totalPages() - 1) {
             inventory.setItemStack(navRowStart + 8, BadcoreSettingsGuiStyle.item(
@@ -537,7 +578,9 @@ public final class BadcoreSettingsGuis {
             inventory.setItemStack(navRowStart + 8, BadcoreSettingsGuiStyle.closeButton());
         }
 
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().tabViewFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     private void renderChatColor(Player viewer, OpenGui gui, List<BadcoreSettings.ChatColorPreset> presets) {
@@ -546,14 +589,13 @@ public final class BadcoreSettingsGuis {
         gui.slotMap().clear();
 
         String activeId = repository.getChatColorId(viewer.getUuid());
-        int[] itemSlots = presets.size() > SLOTS_SMALL.length ? SLOTS_LARGE : SLOTS_SMALL;
-        int pageSize = itemSlots.length;
+        int pageSize = CHATCOLOR_SLOTS.length;
         int start = gui.page() * pageSize;
         int end = Math.min(start + pageSize, presets.size());
 
         for (int i = start; i < end; i++) {
             BadcoreSettings.ChatColorPreset preset = presets.get(i);
-            int slot = itemSlots[i - start];
+            int slot = CHATCOLOR_SLOTS[i - start];
             gui.slotMap().put(slot, preset);
 
             Material mat = resolveChatColorMaterial(preset.material());
@@ -618,7 +660,9 @@ public final class BadcoreSettingsGuis {
             inventory.setItemStack(navRowStart + 8, BadcoreSettingsGuiStyle.closeButton());
         }
 
-        BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        if (settingsSupplier.get().gui().chatColorFiller()) {
+            BadcoreSettingsGuiStyle.fillEmpty(inventory);
+        }
     }
 
     static Material resolveChatColorMaterial(@Nullable String matName) {
@@ -876,9 +920,29 @@ public final class BadcoreSettingsGuis {
             return;
         }
 
+        List<BadcoreSettings.TabViewItem> entries = effectiveTabViewItems();
+        boolean currentlyEnabled = repository.isTabViewEnabled(clicker.getUuid(), entry.id(), entry.defaultEnabled());
+        int maxEnabled = settingsSupplier.get().tabViewMaxEnabled();
+        if (!currentlyEnabled && maxEnabled > 0 && countEnabledTabView(clicker, entries) >= maxEnabled) {
+            playDeny(clicker, 0.7f);
+            messages.send(clicker, "tabview-limit", "limit", Integer.toString(maxEnabled));
+            return;
+        }
+
         boolean next = repository.toggleTabView(clicker.getUuid(), entry.id(), entry.defaultEnabled());
         playOrb(clicker, 0.8f, next ? 1.3f : 0.8f);
-        renderTabView(clicker, current, effectiveTabViewItems());
+        renderTabView(clicker, current, entries);
+    }
+
+    private int countEnabledTabView(Player player, List<BadcoreSettings.TabViewItem> entries) {
+        int count = 0;
+        for (BadcoreSettings.TabViewItem item : entries) {
+            boolean unlocked = item.permission().isBlank() || permissions.hasPermission(player, item.permission());
+            if (unlocked && repository.isTabViewEnabled(player.getUuid(), item.id(), item.defaultEnabled())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private void handleChatColorClick(Player clicker, OpenGui current, int slot) {

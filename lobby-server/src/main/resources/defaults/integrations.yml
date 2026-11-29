@@ -149,6 +149,18 @@ badcore-settings:
   cooldown-ms: 500
   # Command executed when clicking Scoreboard in Gens Settings (without leading '/').
   scoreboard-command: "sb"
+  # Custom GUI titles (supports MiniMessage, legacy & codes, and \uXXXX unicode escapes for ItemsAdder textures).
+  # Leave a title empty ("") to use the default small-caps title.
+  gui-filler: false
+  settings-gui-title: '<white>\uF808\uE9C1</white>'
+  global-settings-gui-title: '<white>\uF808\uE9C2</white>'
+  gens-settings-gui-title: '<white>\uF808\uE9C3</white>'
+  practice-settings-gui-title: '<white>\uF808\uE9C4</white>'
+  chatcolor-gui-title: '<white>\uF808\uE9BD</white>'
+  chatcolor-gui-filler: false
+  tabview-gui-title: '<white>\uF808\uE9BE</white>'
+  tabview-large-gui-title: '<white>\uF808\uE9BF</white>'
+  tabview-gui-filler: false
   # MariaDB connection for QOA, Practice, TabView, and ChatColor settings.
   # Set database.enabled to false to rely only on Velocity plugin-message sync.
   database:
@@ -175,10 +187,12 @@ badcore-settings:
     sync-pushed: "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#8ECF84>Synced <white><chatcolors></white> chat colors and <white><tabview></white> tab view entries to MariaDB.</#8ECF84>"
     sync-pulled: "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#8ECF84>Loaded <white><chatcolors></white> chat colors and <white><tabview></white> tab view entries from MariaDB.</#8ECF84>"
     sync-fail: "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>Sync failed: <white><error></white></#CF8484>"
+    tabview-limit: "<white><bold>ꜱᴇʀᴠᴇʀ →</bold></white> <#CF8484>You can only enable up to <white><limit></white> TAB icons at once.</#CF8484>"
     vip:
       label: "VIP"
       badge: " &7%vip%"
   tabview:
+    max_enabled: 3
     items:
       pv:
         name: "Player Vault"

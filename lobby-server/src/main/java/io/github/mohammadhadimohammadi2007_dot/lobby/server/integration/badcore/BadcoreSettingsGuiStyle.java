@@ -54,8 +54,29 @@ public final class BadcoreSettingsGuiStyle {
         return out.toString();
     }
 
+    private static final java.util.regex.Pattern UNICODE_ESCAPE = java.util.regex.Pattern.compile("\\\\u([0-9a-fA-F]{4})");
+
     public static Component title(String plain) {
         return MM.deserialize("<dark_gray>" + toSmallCaps(plain) + "</dark_gray>");
+    }
+
+    public static Component customTitle(String raw) {
+        String text = unescapeUnicode(raw);
+        return MM.deserialize(io.github.mohammadhadimohammadi2007_dot.lobby.server.placeholder.FormattedText.legacyToMiniMessage(text));
+    }
+
+    static String unescapeUnicode(String input) {
+        if (input == null || !input.contains("\\u")) {
+            return input == null ? "" : input;
+        }
+        java.util.regex.Matcher matcher = UNICODE_ESCAPE.matcher(input);
+        StringBuilder sb = new StringBuilder();
+        while (matcher.find()) {
+            char ch = (char) Integer.parseInt(matcher.group(1), 16);
+            matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(String.valueOf(ch)));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
     }
 
     public static String name(String text) {
