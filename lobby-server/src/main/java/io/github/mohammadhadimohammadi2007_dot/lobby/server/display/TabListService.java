@@ -48,6 +48,8 @@ final class TabListService {
     private final BiPredicate<Player, Player> hidden;
     private final Map<UUID, Name> names = new HashMap<>();
     private final Set<UUID> knowNames = new HashSet<>();
+    private final Map<UUID, Integer> listOrders = new HashMap<>();
+    private final Set<UUID> knowOrders = new HashSet<>();
     private final Map<UUID, Component[]> headers = new HashMap<>();
     private final Map<UUID, Set<UUID>> unlisted = new HashMap<>();
     private int namePackets;
@@ -62,12 +64,13 @@ final class TabListService {
         this.hidden = hidden;
     }
 
-    /** Names and who is listed: every tab interval, for everybody at once, so the names go in one packet. */
+    /** Names, tab order and who is listed: every tab interval, for everybody at once, so updates go in one packet. */
     void refresh(TabConfig config, Collection<Player> online, TextCache cache) {
         if (!config.enabled()) {
             return;
         }
         names(config, online, cache);
+        listOrder(config, online);
         listing(config.sameInstanceOnly(), online);
     }
 
@@ -198,10 +201,53 @@ final class TabListService {
         }
     }
 
+    /** Native 1.21.2+ tab list ordering: higher sortValue appears closer to the top of the tab list. */
+    private void listOrder(TabConfig config, Collection<Player> online) {
+        List<Player> changed = new ArrayList<>();
+        for (Player target : online) {
+            int order = Math.max(0, PlayerTeams.sortValue(permissions.meta(target), config.groupOrder()));
+            if (!Integer.valueOf(order).equals(listOrders.put(target.getUuid(), order))) {
+                changed.add(target);
+            }
+        }
+        List<Player> fresh = new ArrayList<>();
+        List<Player> known = new ArrayList<>();
+        for (Player viewer : online) {
+            (knowOrders.add(viewer.getUuid()) ? fresh : known).add(viewer);
+        }
+        if (!fresh.isEmpty()) {
+            sendListOrders(fresh, online);
+        }
+        if (!changed.isEmpty() && !known.isEmpty()) {
+            sendListOrders(known, changed);
+        }
+    }
+
+    private void sendListOrders(List<Player> viewers, Collection<Player> targets) {
+        List<PlayerInfoUpdatePacket.Entry> entries = new ArrayList<>(targets.size());
+        for (Player target : targets) {
+            Integer order = listOrders.get(target.getUuid());
+            if (order == null) {
+                continue;
+            }
+            entries.add(entry(target, true, null, order));
+        }
+        if (entries.isEmpty()) {
+            return;
+        }
+        PlayerInfoUpdatePacket packet = new PlayerInfoUpdatePacket(PlayerInfoUpdatePacket.Action.UPDATE_LIST_ORDER,
+                entries);
+        PacketSendingUtils.sendGroupedPacket(viewers, packet);
+    }
+
     /** An entry for one of the update actions; only the field of that action is sent. */
     private static PlayerInfoUpdatePacket.Entry entry(Player target, boolean listed, Component displayName) {
+        return entry(target, listed, displayName, 0);
+    }
+
+    private static PlayerInfoUpdatePacket.Entry entry(Player target, boolean listed, Component displayName, int listOrder) {
         return new PlayerInfoUpdatePacket.Entry(target.getUuid(), target.getUsername(), List.of(), listed, 0,
-                GameMode.SURVIVAL, displayName, null, 0, true);
+                GameMode.SURVIVAL, displayName, null, listOrder, true);
     }
 
     /** Clears the header and footer of every player and forgets the names (the tab list was turned off). */
@@ -219,13 +265,24 @@ final class TabListService {
                         new PlayerInfoUpdatePacket(PlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, entries));
             }
         }
+        if (!listOrders.isEmpty()) {
+            List<PlayerInfoUpdatePacket.Entry> entries = online.stream().map(target -> entry(target, true, null, 0)).toList();
+            if (!entries.isEmpty()) {
+                PacketSendingUtils.sendGroupedPacket(online,
+                        new PlayerInfoUpdatePacket(PlayerInfoUpdatePacket.Action.UPDATE_LIST_ORDER, entries));
+            }
+        }
         names.clear();
         knowNames.clear();
+        listOrders.clear();
+        knowOrders.clear();
     }
 
     void forget(UUID player) {
         names.remove(player);
         knowNames.remove(player);
+        listOrders.remove(player);
+        knowOrders.remove(player);
         headers.remove(player);
         unlisted.remove(player);
         unlisted.values().forEach(set -> set.remove(player));

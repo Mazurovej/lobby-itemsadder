@@ -87,6 +87,13 @@ final class LuckPermsPermissionService implements PermissionService {
         // Groups are always loaded in memory, so this is a map lookup.
         Group group = luckPerms.getGroupManager().getGroup(primaryGroup);
         int weight = group == null ? 0 : group.getWeight().orElse(0);
+        for (Group inherited : user.getInheritedGroups(user.getQueryOptions())) {
+            int inheritedWeight = inherited.getWeight().orElse(0);
+            if (inheritedWeight > weight) {
+                weight = inheritedWeight;
+                primaryGroup = inherited.getName();
+            }
+        }
         return new PlayerMeta(
                 meta.getPrefix() != null ? meta.getPrefix() : "",
                 meta.getSuffix() != null ? meta.getSuffix() : "",

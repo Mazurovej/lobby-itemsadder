@@ -128,6 +128,7 @@ class TabEnvTest {
         TestConnection newcomer = env.createConnection(new net.minestom.server.network.player.GameProfile(
                 UUID.randomUUID(), "Vip"));
         Collector<TeamsPacket> teams = newcomer.trackIncoming(TeamsPacket.class);
+        Collector<PlayerInfoUpdatePacket> tabInfo = newcomer.trackIncoming(PlayerInfoUpdatePacket.class);
         newcomer.connect(map, DisplayTestServer.ORIGIN);
 
         server.displays.refreshNow(2);
@@ -145,6 +146,13 @@ class TabEnvTest {
         TeamsPacket.Settings settings = ((TeamsPacket.CreateTeamAction) adminTeam.action()).settings();
         assertEquals("[Admin] ", plain(settings.teamPrefix()));
         assertEquals(TeamColor.RED, settings.color(), "the name takes the prefix's colour");
+
+        Map<String, Integer> listOrders = tabInfo.collect().stream()
+                .filter(p -> p.actions().contains(PlayerInfoUpdatePacket.Action.UPDATE_LIST_ORDER))
+                .flatMap(p -> p.entries().stream())
+                .collect(Collectors.toMap(PlayerInfoUpdatePacket.Entry::username, PlayerInfoUpdatePacket.Entry::listOrder, (a, b) -> b));
+        assertTrue(listOrders.get("Admin") > listOrders.get("Vip"), "Admin must sort above Vip: " + listOrders);
+        assertTrue(listOrders.get("Vip") > listOrders.get("Viewer"), "Vip must sort above Viewer: " + listOrders);
     }
 
     @Test
